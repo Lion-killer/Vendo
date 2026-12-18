@@ -52,13 +52,20 @@ export const logError = (msg, data) => log('error', msg, data);
 export const getEntries = () => read();
 export const clearLog = () => write([]);
 
+// Стан індикатора додатка (онлайн/офлайн за пінгом /health) — його бачить користувач.
+// navigator.onLine в Android WebView означає лише «є якась мережа» і майже завжди true,
+// тож сам він у заголовку логу вводив в оману. null — пінг ще не відповів.
+let appOnline = null;
+export const setAppOnline = (v) => { appOnline = v; };
+
 // Контекст пристрою — щоб розробник бачив, звідки лог.
 const context = () => ({
     time: new Date().toISOString(),
     apiUrl: localStorage.getItem(K.apiUrl) || '',
     deviceId: localStorage.getItem(K.deviceId) || '',
     lang: localStorage.getItem(K.lang) || '',
-    online: navigator.onLine,
+    online: appOnline,
+    osOnline: navigator.onLine,
     userAgent: navigator.userAgent,
     appVersion: (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'),
 });
@@ -69,7 +76,7 @@ export const buildReport = (note) => {
     const head = [
         `Vendo log — ${ctx.time}`,
         note ? `Причина: ${note}` : null,
-        `Пристрій: ${ctx.deviceId}  API: ${ctx.apiUrl}  online: ${ctx.online}  lang: ${ctx.lang}`,
+        `Пристрій: ${ctx.deviceId}  API: ${ctx.apiUrl}  online: ${ctx.online ?? '?'} (ОС: ${ctx.osOnline})  lang: ${ctx.lang}`,
         ctx.userAgent,
         '─'.repeat(40),
     ].filter(Boolean).join('\n');

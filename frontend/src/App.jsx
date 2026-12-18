@@ -11,12 +11,12 @@ import { CatalogScreen } from './screens/CatalogScreen';
 import { CustomersScreen } from './screens/CustomersScreen';
 import { OrderScreen } from './screens/OrderScreen';
 import { OrdersListScreen } from './screens/OrdersListScreen';
-import { fetchProducts, fetchCategories, fetchCustomers, fetchOrders, fetchPriceTypes, createOrder, deleteOrder, restoreOrder, fetchAuthedBlobRaw, setOnAuthReject, setOnAppTooOld, pingServer, fetchOrderedProducts, fetchCustomerGroups, fetchHealth } from './api/client';
+import { fetchProducts, fetchCategories, fetchCustomers, fetchOrders, fetchPriceTypes, createOrder, deleteOrder, restoreOrder, fetchAuthedBlobRaw, setOnAuthReject, setOnAppTooOld, pingServer, fetchOrderedProducts, fetchCustomerGroups, fetchHealth, NET_ERROR_MARK } from './api/client';
 import { checkCompat, parseIntervals, parseFeatures, FEATURE_KEYS } from './contract';
 import { sendTelemetry, enableErrorTelemetry } from './api/telemetry';
 import { prefetchImages, clearImageCache } from './api/imageCache';
 import { dataGet, dataPut, clearDataCache } from './api/dataCache';
-import { logInfo, logWarn, logError } from './logger';
+import { logInfo, logWarn, logError, setAppOnline } from './logger';
 import { getSession, saveSession, clearSession } from './api/session';
 import { saveLocalOrder, getLocalOrders, removeLocalOrder, setLocalOrderError, nextDraftNum, orderRecordFields } from './api/localOrders';
 import { idSet, checkOrderRefs, mergeOrders, recentQtysForCustomer, orderedIdsFromOrders } from './api/refs';
@@ -58,7 +58,7 @@ export default function App() {
   const onlineRef = useRef(true); // свіже значення для пінга (стан у замиканні ефекту застаріває)
   const [connecting, setConnecting] = useState(true); // true на старті: до першого завантаження показуємо спінер, а не «порожньо»
   // Єдина точка зміни онлайн-стану: ref (свіже значення для замикань пінга) + стан (ре-рендер).
-  const setOnline = (next) => { onlineRef.current = next; setIsOnline(next); };
+  const setOnline = (next) => { onlineRef.current = next; setIsOnline(next); setAppOnline(next); };
   const [userName, setUserName] = useState(() => getSession()?.userName || "");
   const [orderItems, setOrderItems] = useState([]);
   const [editOrderId, setEditOrderId] = useState(null);
@@ -540,7 +540,9 @@ export default function App() {
       } catch (e) {
         // #81: у журнал — інакше збій синхронізації видно лише в її історії, а на
         // пристрої користувача консолі немає.
-        logError(`Синхронізація: ${orderLabel(o)} (${opCode(o)}) не пройшла`, String(e && e.message || e));
+        // Мережевий збій (e.net із tfetch) мітимо NET_ERROR_MARK: телеметрія рахує його
+        // в «Таймаути», а не в «Помилки», і не шле позачерговий лог за штатний офлайн.
+        logError(`Синхронізація: ${orderLabel(o)} (${opCode(o)}) не пройшла${e && e.net ? ` — ${NET_ERROR_MARK}` : ''}`, String(e && e.message || e));
         setLocalOrderError(o.id, e.message || 'syncErr.generic'); failed++; rec(o, 'failed', e.message || 'syncErr.generic');
       }
     }

@@ -103,6 +103,9 @@ const tfetch = async (url, opts = {}, timeout) => {
     } catch (e) {
         if (e && e.appTooOld) throw e; // #66 не мережева помилка — не логуємо як таймаут/ескалацію
         const aborted = e && e.name === 'AbortError';
+        // Позначка «мережевий збій» для викликача (як appTooOld вище): doSync за нею
+        // відрізняє офлайн від відмови сервера, щоб не рахувати його помилкою додатка.
+        if (e && typeof e === 'object') e.net = true;
         if (aborted && !timeout) { netTimes[path] = limit; saveNetTimes(); } // ескалація на наступну спробу
         logError(`${method} ${path} → ${NET_ERROR_MARK}`, aborted ? `таймаут ${limit}ms` : String(e && e.message || e));
         throw e;
